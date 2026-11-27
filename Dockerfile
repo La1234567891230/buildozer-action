@@ -1,25 +1,32 @@
 FROM ghcr.io/kivy/buildozer:latest
-# See https://github.com/kivy/buildozer/blob/master/Dockerfile
 
-# Buildozer will be installed in entrypoint.py
-# This is needed to install version specified by user
-RUN pip3 uninstall -y buildozer
+# 1. Wyłączenie wirtualnego środowiska z obrazu bazowego, aby `pip install --user` 
+# w entrypoint.py działało poprawnie bez błędu virtualenv
+ENV VIRTUAL_ENV=""
+ENV PATH="/home/user/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
-# Get the latest JDK version as Buildozer requires the latest version to build the APK
-RUN sudo apt-get update && \
-    sudo apt-get install -y software-properties-common && \
-    sudo rm -rf /var/lib/apt/lists/*
-RUN sudo apt update
-RUN sudo apt-get -y install openjdk-17-jdk
+# 2. Utworzenie użytkownika "user" (zgodnego z ENV USER="user" z obrazu bazowego)
+# oraz nadanie mu uprawnień sudo bez hasła (wymagane przez entrypoint.py)
+RUN groupadd -f -g 1001 user && \
+    useradd -u 1001 -g user -d /home/user -s /bin/bash user && \
+    chown -R user:user /home/user && \
+    echo "user ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers
 
-# Remove a lot of warnings
-# sudo: setrlimit(RLIMIT_CORE): Operation not permitted
-# See https://github.com/sudo-project/sudo/issues/42
-RUN echo "Set disable_coredump false" | sudo tee -a /etc/sudo.conf > /dev/null
+# 3. Instalacja pakietów systemowych
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends software-properties-common && \
+    rm -rf /var/lib/apt/lists/*
 
-# By default Python buffers output and you see prints after execution
-# Set env variable to disable this behavior
+# 4. Wyciszenie ostrzeżeń sudo (setrlimit RLIMIT_CORE)
+RUN echo "Set disable_coredump false" >> /etc/sudo.conf
+
+# Wyłączenie buforowania logów Pythona w GitHub Actions
 ENV PYTHONUNBUFFERED=1
 
-COPY entrypoint.py /action/entrypoint.py
+# 5. Kopiowanie skryptu akcji i nadanie praw wykonywania
+COPY --chmod=755 entrypoint.py /action/entrypoint.py
+
+# 6. Przełączenie na użytkownika "user" (wymagane przez Buildozer, który ostrzega przed rootem)
+USER user
+
 ENTRYPOINT ["/action/entrypoint.py"]
