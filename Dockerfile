@@ -23,6 +23,8 @@ RUN echo "Set disable_coredump false" >> /etc/sudo.conf
 # Wyłączenie buforowania logów Pythona w GitHub Actions
 ENV PYTHONUNBUFFERED=1
 
+RUN printf "[global]\nbreak-system-packages = true\n" > /etc/pip.conf
+
 # 5. Kopiowanie skryptu akcji i nadanie praw wykonywania
 COPY --chmod=755 entrypoint.py /action/entrypoint.py
 
