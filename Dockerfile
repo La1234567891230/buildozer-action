@@ -17,6 +17,21 @@ RUN apt-get update && \
     apt-get install -y --no-install-recommends software-properties-common && \
     rm -rf /var/lib/apt/lists/*
 
+ARG CMAKE_VERSION=3.31.12
+
+RUN apt-get update \
+    && apt-get purge -y --auto-remove cmake cmake-data || true \
+    && pip uninstall -y cmake 2>/dev/null || true \
+    && rm -rf /usr/local/bin/cmake /usr/local/bin/ctest /usr/local/bin/cpack /usr/local/bin/ccmake \
+              /usr/local/share/cmake-* \
+              "${ANDROID_SDK_ROOT:-/root/.buildozer/android/platform/android-sdk}/cmake" \
+    && apt-get install -y --no-install-recommends ca-certificates curl tar \
+    && ARCH=$(uname -m) \
+    && curl -fsSL "https://github.com/Kitware/CMake/releases/download/v${CMAKE_VERSION}/cmake-${CMAKE_VERSION}-linux-${ARCH}.tar.gz" \
+        | tar -xz -C /usr/local --strip-components=1 \
+    && hash -r \
+    && rm -rf /var/lib/apt/lists/*
+    
 # 4. Wyciszenie ostrzeżeń sudo (setrlimit RLIMIT_CORE)
 RUN echo "Set disable_coredump false" >> /etc/sudo.conf
 
